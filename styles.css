@@ -171,6 +171,7 @@ h1, h2, h3, p { margin-top: 0; }
 }
 @media (max-width: 420px) {
   .section-wrap, .site-header { width: calc(100% - 36px); }
+  .site-nav { left: -18px; right: -18px; }
   .hero { padding-top: 65px; }
   .hero h1 { font-size: 56px; }
   .hero-actions { gap: 17px; }
