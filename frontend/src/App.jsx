@@ -22,6 +22,27 @@ const contactSocialLinks = [
       : '',
   },
 ];
+const toolkitSymbols = {
+  'arduino-ide': '⌁',
+  platformio: '◈',
+  esp32: '▦',
+  'raspberry-pi': 'π',
+  mqtt: '↔',
+  kicad: '⌗',
+  'embedded-c-cpp-toolkit': '</>',
+  'pcb-prototyping': '▤',
+  react: '⚛',
+  nodejs: '⬡',
+  express: 'λ',
+  mongodb: '◉',
+  mlflow: '⌁',
+  supabase: '⚡',
+  github: '⌘',
+  vscode: '▣',
+  mysql: '▤',
+  python: '🐍',
+  cpp: 'C++',
+};
 
 function getInitialTheme() {
   try {
@@ -265,19 +286,121 @@ function SkillsSection() {
 }
 
 function ToolkitSection() {
+  const [viewportWidth, setViewportWidth] = useState(() => document.documentElement.clientWidth);
+  useEffect(() => {
+    const updateViewportWidth = () => setViewportWidth(document.documentElement.clientWidth);
+    window.addEventListener('resize', updateViewportWidth);
+    return () => window.removeEventListener('resize', updateViewportWidth);
+  }, []);
+
+  const sectionWidth = viewportWidth <= 680
+    ? viewportWidth - 34
+    : viewportWidth <= 900 ? viewportWidth - 60 : Math.min(1100, viewportWidth - 48);
+  const clusterWidth = viewportWidth <= 680 ? sectionWidth : (sectionWidth - 12) / 2;
+  const clusterHeight = 400;
+  const badgeMinWidth = viewportWidth <= 680 ? 70 : 86;
+  const orbitBadgeWidth = viewportWidth <= 680 ? 100 : 120;
+  const badgeHeight = viewportWidth <= 680 ? 34 : 40;
+  const maxOrbitRadius = Math.max(0, Math.min(
+    clusterWidth / 2 - orbitBadgeWidth / 2 - 14,
+    clusterHeight / 2 - badgeHeight / 2 - 14,
+  ));
+  const toolGroups = portfolioData.toolkitItems.reduce((groups, tool) => {
+    const category = tool.category || 'Other';
+    let group = groups.find((item) => item.category === category);
+    if (!group) {
+      group = { category, tools: [] };
+      groups.push(group);
+    }
+    group.tools.push(tool);
+    return groups;
+  }, []);
+  const atoms = toolGroups.map((group) => {
+    const toolCount = group.tools.length;
+    const orbitCount = Math.min(2, Math.max(1, Math.ceil(toolCount / 6)));
+    const toolsPerOrbit = Math.ceil(toolCount / orbitCount);
+    const orbitRadii = [
+      maxOrbitRadius,
+      viewportWidth <= 680 ? 60 : 86,
+    ];
+    const orbits = Array.from({ length: orbitCount }, (_, orbitIndex) => {
+      const tools = group.tools.slice(orbitIndex * toolsPerOrbit, (orbitIndex + 1) * toolsPerOrbit);
+      const angleStep = Math.PI * 2 / (orbitIndex === 1 ? toolsPerOrbit : tools.length);
+      // Stagger the inner-ring tools into the gaps between the outer-ring tools.
+      const phaseOffset = orbitIndex === 1 ? angleStep / 2 : 0;
+
+      return {
+        id: `${group.category}-orbit-${orbitIndex}`,
+        radius: orbitRadii[orbitIndex],
+        tools: tools.map((tool, index) => {
+          const angle = phaseOffset + index * angleStep;
+          return {
+            ...tool,
+            x: orbitRadii[orbitIndex] * Math.cos(angle),
+            y: orbitRadii[orbitIndex] * Math.sin(angle),
+          };
+        }),
+      };
+    });
+    const canOrbit = toolCount <= 12 && maxOrbitRadius >= 100;
+
+    return {
+      ...group,
+      canOrbit,
+      orbits,
+    };
+  });
+
   return (
     <section className="content-section toolkit-section">
       <SectionHeading section={portfolioData.sections.toolkit} />
-      <div className="toolkit-marquee">
-        {portfolioData.toolkitRows.map((row, rowIndex) => (
-          <div className={`toolkit-track${rowIndex === 1 ? ' reverse' : ''}`} key={row.map((tool) => tool.id).join('-')} aria-label="Tools">
-            <div className="toolkit-group">
-              {[...row, ...row, ...row, ...row].map((tool, index) => (
-                <span className="tool-pill" key={`${tool.id}-${index}`}>
-                  <i>{tool.name.slice(0, 1)}</i>{tool.name}
-                </span>
-              ))}
-            </div>
+      <div className="toolkit-groups" aria-label="Toolkit categories">
+        {atoms.map((group) => (
+          <div className={`toolkit-cluster${!group.canOrbit ? ' is-static' : ''}`} key={group.category}>
+            <h3 className="toolkit-nucleus">{group.category}</h3>
+            {!group.canOrbit ? (
+              <ul className="toolkit-static-tools" aria-label={`${group.category} tools`}>
+                {group.tools.map((tool) => (
+                  <li className="toolkit-tool-static" key={tool.id}>
+                    <span className="tool-pill">
+                      <span className="tool-pill-label">{tool.name}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              group.orbits.map((orbit, orbitIndex) => (
+                <div className="toolkit-orbit-layer" key={orbit.id}>
+                  <span
+                    className="toolkit-orbit"
+                    aria-hidden="true"
+                    style={{
+                      width: `${orbit.radius * 2}px`,
+                      height: `${orbit.radius * 2}px`,
+                      animationDelay: `${-orbitIndex * 7}s`,
+                    }}
+                  />
+                  <ul className="toolkit-items" aria-label={`${group.category} orbit ${orbitIndex + 1} tools`}>
+                    {orbit.tools.map((tool) => (
+                      <li
+                        className="toolkit-tool"
+                        key={tool.id}
+                        style={{
+                          '--tool-pill-width': `${badgeMinWidth}px`,
+                          left: `calc(50% + ${tool.x}px)`,
+                          top: `calc(50% + ${tool.y}px)`,
+                        }}
+                      >
+                        <span className="tool-pill" title={tool.name}>
+                          <i aria-hidden="true">{toolkitSymbols[tool.id] || '◇'}</i>
+                          <span className="tool-pill-label">{tool.name}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            )}
           </div>
         ))}
       </div>

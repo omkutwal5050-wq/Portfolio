@@ -109,6 +109,7 @@ function ProjectDetail({ project, onClose }) {
 
 export default function ProjectCarousel({ projects }) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isListView, setIsListView] = useState(false);
   const [selectedProject, setSelectedProject] = useState(null);
   const lastWheelNavigation = useRef(0);
   const count = projects.length;
@@ -118,6 +119,8 @@ export default function ProjectCarousel({ projects }) {
   }
 
   function handleWheel(event) {
+    if (isListView) return;
+
     const horizontalDelta = Math.abs(event.deltaX) > Math.abs(event.deltaY)
       ? event.deltaX
       : event.shiftKey ? event.deltaY : 0;
@@ -131,14 +134,14 @@ export default function ProjectCarousel({ projects }) {
   }
 
   useEffect(() => {
-    if (selectedProject || count < 2) return undefined;
+    if (isListView || selectedProject || count < 2) return undefined;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
 
     const intervalId = window.setInterval(() => {
       setActiveIndex((index) => (index - 1 + count) % count);
     }, 3000);
     return () => window.clearInterval(intervalId);
-  }, [count, selectedProject]);
+  }, [count, isListView, selectedProject]);
 
   if (!count) {
     return <p className="empty-projects">Add your project entries in <code>src/data.js</code>.</p>;
@@ -148,12 +151,13 @@ export default function ProjectCarousel({ projects }) {
     <>
       <div className="carousel-shell">
         <div
-          className="project-carousel"
+          className={`project-carousel${isListView ? ' is-list-view' : ''}`}
           role="region"
-          aria-label="Project carousel. Swipe, drag, or use the left and right arrow keys to browse."
+          aria-label={isListView ? 'Projects list' : 'Project carousel. Swipe, drag, or use the left and right arrow keys to browse.'}
           tabIndex={0}
           onWheel={handleWheel}
           onKeyDown={(event) => {
+            if (isListView) return;
             if (event.key === 'ArrowRight') move(1);
             if (event.key === 'ArrowLeft') move(-1);
           }}
@@ -165,31 +169,38 @@ export default function ProjectCarousel({ projects }) {
 
             return (
               <motion.button
-                className={`project-card${offset === 0 ? ' is-active' : ''}`}
+                className={`project-card${!isListView && offset === 0 ? ' is-active' : ''}`}
                 key={project.id}
                 type="button"
-                drag="x"
+                drag={isListView ? false : 'x'}
+                dragSnapToOrigin
                 dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={0.12}
+                tabIndex={isListView || Math.abs(offset) <= 1 ? 0 : -1}
+                aria-hidden={!isListView && Math.abs(offset) > 1 ? 'true' : undefined}
                 onDragEnd={(_, info) => {
                   if (info.offset.x < -48) move(1);
                   if (info.offset.x > 48) move(-1);
                 }}
                 onClick={() => setSelectedProject(project)}
+                style={{
+                  transformStyle: 'preserve-3d',
+                  backfaceVisibility: 'hidden',
+                  pointerEvents: isListView || Math.abs(offset) <= 1 ? 'auto' : 'none',
+                }}
                 initial={{ opacity: 0, y: 24 }}
                 animate={{
-                  x: offset * distance,
-                  y: offset === 0 ? 0 : 20,
-                  rotateY: offset * 22,
-                  scale: offset === 0 ? 1 : 0.84,
-                  opacity: Math.abs(offset) > 1 ? 0.22 : 0.88,
-                  zIndex: count - Math.abs(offset),
+                  x: isListView ? 0 : offset * distance,
+                  y: isListView || offset === 0 ? 0 : 20,
+                  rotateY: isListView ? 0 : offset * 22,
+                  scale: isListView || offset === 0 ? 1 : 0.84,
+                  opacity: isListView ? 1 : (Math.abs(offset) > 1 ? 0 : (offset === 0 ? 1 : 0.88)),
+                  zIndex: isListView ? 0 : count - Math.abs(offset),
                 }}
                 transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                whileHover={offset === 0 ? { rotateX: -3, scale: 1.025 } : undefined}
-                style={{ transformStyle: 'preserve-3d', backfaceVisibility: 'hidden' }}
+                whileHover={!isListView && offset === 0 ? { rotateX: -3, scale: 1.025 } : undefined}
                 aria-label={`Open ${project.title} project details`}
-                aria-current={offset === 0 ? 'true' : undefined}
+                aria-current={!isListView && offset === 0 ? 'true' : undefined}
               >
                 <span className="project-art">
                   {project.image
@@ -198,7 +209,7 @@ export default function ProjectCarousel({ projects }) {
                   <span className="project-art-sheen" />
                 </span>
                 <span className="project-card-content">
-                  <span className="project-card-kicker">{project.category || 'PROJECT'} <i>·</i> {project.placeholder ? 'PLACEHOLDER' : 'SELECTED WORK'}</span>
+                  <span className="project-card-kicker">{project.category || 'PROJECT'} <i>·</i> {project.placeholder ? 'PLACEHOLDER' : (project.type || 'SOFTWARE')}</span>
                   <strong>{project.title}</strong>
                   <span className="project-card-summary">{project.description}</span>
                   <span className="project-card-open">VIEW DETAILS <i>↗</i></span>
@@ -208,9 +219,25 @@ export default function ProjectCarousel({ projects }) {
           })}
         </div>
         <div className="carousel-controls">
-          <button type="button" aria-label="Previous project" onClick={() => move(-1)}>←</button>
-          <span>{String(activeIndex + 1).padStart(2, '0')} <i>/</i> {String(count).padStart(2, '0')}</span>
-          <button type="button" aria-label="Next project" onClick={() => move(1)}>→</button>
+          {!isListView && (
+            <>
+              <button type="button" aria-label="Previous project" onClick={() => move(-1)}>←</button>
+              <span>{String(activeIndex + 1).padStart(2, '0')} <i>/</i> {String(count).padStart(2, '0')}</span>
+              <button type="button" aria-label="Next project" onClick={() => move(1)}>→</button>
+            </>
+          )}
+          <button
+            className="project-view-toggle"
+            type="button"
+            aria-label={isListView ? 'Switch to carousel view' : 'Switch to list view'}
+            aria-pressed={isListView}
+            title={isListView ? 'Switch to carousel view' : 'Switch to list view'}
+            onClick={() => setIsListView((current) => !current)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
         </div>
       </div>
       <AnimatePresence>
