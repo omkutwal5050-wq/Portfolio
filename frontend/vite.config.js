@@ -17,14 +17,6 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_INSTAGRAM_URL': JSON.stringify(rootEnvironment.Instagram_URL || ''),
       'import.meta.env.VITE_GMAIL': JSON.stringify(rootEnvironment.Gmail || ''),
     },
-    server: {
-      proxy: {
-        '/api': {
-          target: `http://localhost:${rootEnvironment.PORT || 5000}`,
-          changeOrigin: true,
-        },
-      },
-    },
     plugins: [react(), tailwindcss()],
     build: {
       rollupOptions: {
